@@ -1,0 +1,55 @@
+version: '3.9'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: amt-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass123
+      MYSQL_DATABASE: ai_manual_tester
+      MYSQL_USER: amt_user
+      MYSQL_PASSWORD: amt_pass123
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpass123"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: amt-backend
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/ai_manual_tester?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: amt_user
+      SPRING_DATASOURCE_PASSWORD: amt_pass123
+      APP_JWT_SECRET: ChangeThisToA256BitSecretKeyForProductionUsage1234567890ABCDEF
+      APP_OPENAI_API_KEY: ${OPENAI_API_KEY}
+      APP_OPENAI_MODEL: gpt-4o-mini
+      APP_UPLOAD_DIR: /app/uploads
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - uploads_data:/app/uploads
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: amt-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  mysql_data:
+  uploads_data:
